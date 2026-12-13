@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/mdi/jellyfin-plugin-criterion/main/thumb.png",
     "versions": [
       {
+        "version": "1.1.1.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/mdi/jellyfin-plugin-criterion/releases/download/v1.1.1.0/criterion-1.1.1.0.zip",
+        "checksum": "f714c3a08c4201dcbb29dc8b46429ae9",
+        "timestamp": "2026-12-13T23:13:37Z",
+        "changelog": "Release workflow reliability and automatic update defaults."
+      },
+      {
         "version": "1.1.0.0",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/mdi/jellyfin-plugin-criterion/releases/download/v1.1.0.0/criterion-1.1.0.0.zip",
