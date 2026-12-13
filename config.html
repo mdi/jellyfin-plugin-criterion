@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><body>
+<div id="CriterionConfig" data-role="page" class="page type-interior pluginConfigurationPage">
+<div data-role="content"><div class="content-primary">
+<form id="CriterionForm">
+<h2>Criterion Collection</h2>
+<div id="criterionStatus" role="status" style="margin:1em 0"></div>
+<fieldset id="criterionFields" disabled style="border:0;padding:0;margin:0;min-width:0">
+<div class="inputContainer"><label for="criterionCsv">CSV file path</label><input id="criterionCsv" type="text" autocomplete="off" spellcheck="false" required style="display:block;width:100%;box-sizing:border-box;padding:.7em;background:transparent;color:inherit;border:1px solid #888;border-radius:4px"><div class="criterionDescription" style="display:block;font-size:.85em;opacity:.72;line-height:1.45;margin-top:.35em">Path to the catalog inside the Jellyfin container.</div></div>
+<h3 style="font-weight:600;margin:1.6em 0 .7em">Film matching</h3>
+<div class="criterionOption" style="display:block;margin:1.2em 0"><label style="display:flex;align-items:center;gap:.7em"><input type="checkbox" id="criterionOriginal" style="width:1.3em;height:1.3em;accent-color:#00a4dc"> <span>Match original titles</span></label><div class="criterionDescription" style="display:block;font-size:.85em;opacity:.72;line-height:1.45;margin-top:.35em;padding-left:2.5em">Match both localized and original titles.</div></div>
+<div class="criterionOption" style="display:block;margin:1.2em 0"><label style="display:flex;align-items:center;gap:.7em"><input type="checkbox" id="criterionTolerance" style="width:1.3em;height:1.3em;accent-color:#00a4dc"> <span>Allow release year ±1</span></label><div class="criterionDescription" style="display:block;font-size:.85em;opacity:.72;line-height:1.45;margin-top:.35em;padding-left:2.5em">Allow a one-year difference in release dates. May introduce false matches.</div></div>
+<h3 style="font-weight:600;margin:1.6em 0 .7em">Synchronization</h3>
+<div class="criterionOption" style="display:block;margin:1.2em 0"><label style="display:flex;align-items:center;gap:.7em"><input type="checkbox" id="criterionDry" style="width:1.3em;height:1.3em;accent-color:#00a4dc"> <span>Dry run (no changes)</span></label><div class="criterionDescription" style="display:block;font-size:.85em;opacity:.72;line-height:1.45;margin-top:.35em;padding-left:2.5em">Find matches without modifying the collection.</div></div>
+<h3 style="font-weight:600;margin:1.6em 0 .7em">Logging</h3>
+<div class="criterionOption" style="display:block;margin:1.2em 0"><label style="display:flex;align-items:center;gap:.7em"><input type="checkbox" id="criterionMatches" style="width:1.3em;height:1.3em;accent-color:#00a4dc"> <span>Log matched movies</span></label></div>
+<div class="criterionOption" style="display:block;margin:1.2em 0"><label style="display:flex;align-items:center;gap:.7em"><input type="checkbox" id="criterionUnmatched" style="width:1.3em;height:1.3em;accent-color:#00a4dc"> <span>Log unmatched catalog entries</span></label></div>
+<button type="submit" class="raised button-submit block" style="display:block;width:100%;margin:2em 0;padding:.8em;border:0;border-radius:4px;background:#00a4dc;color:#fff;font:inherit;cursor:pointer">Save</button>
+</fieldset></form></div></div>
+<script type="text/javascript">
+(function(){
+const id='9c3d8fa2-17e2-4c0b-82d7-76b9292a6381';
+const page=document.querySelector('#CriterionConfig');
+const q=s=>page.querySelector('#criterion'+s);
+const fields={CsvPath:'Csv',OriginalTitles:'Original',YearTolerance:'Tolerance',DryRun:'Dry',LogMatches:'Matches',LogUnmatched:'Unmatched'};
+let config=null;
+function key(c,k){return Object.keys(c).find(x=>x.toLowerCase()===k.toLowerCase())||k;}
+function display(c){for(const [k,s] of Object.entries(fields)){const v=c[key(c,k)];if(k==='CsvPath'){if(typeof v!=='string')throw Error('Missing CSV path');q(s).value=v;}else{if(typeof v!=='boolean')throw Error('Missing setting: '+k);q(s).checked=v;}}}
+async function load(){q('Fields').disabled=true;q('Status').textContent='Loading settings…';config=null;try{const c=await ApiClient.getPluginConfiguration(id);display(c);config=c;q('Fields').disabled=false;q('Status').textContent='';}catch(e){q('Status').textContent='Unable to load settings: '+e.message;}}
+page.addEventListener('pageshow',load);
+page.querySelector('#CriterionForm').addEventListener('submit',async function(e){e.preventDefault();if(!config)return;q('Fields').disabled=true;q('Status').textContent='Saving…';try{const c=await ApiClient.getPluginConfiguration(id);for(const [k,s] of Object.entries(fields)){c[key(c,k)]=k==='CsvPath'?q(s).value.trim():q(s).checked;}await ApiClient.updatePluginConfiguration(id,c);const saved=await ApiClient.getPluginConfiguration(id);display(saved);config=saved;q('Status').textContent='Settings saved.';}catch(e){q('Status').textContent='Unable to save settings: '+e.message;}finally{q('Fields').disabled=false;}});
+load();
+})();
+</script></div></body></html>

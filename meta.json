@@ -1,0 +1,13 @@
+{
+  "guid": "9c3d8fa2-17e2-4c0b-82d7-76b9292a6381",
+  "name": "Criterion Collection",
+  "description": "Build a collection from a local Criterion CSV.",
+  "overview": "Criterion catalog synchronization",
+  "owner": "mdi",
+  "category": "General",
+  "version": "1.1.0.0",
+  "targetAbi": "12.4.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "imagePath": "thumb.png"
+}
