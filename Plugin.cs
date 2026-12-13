@@ -16,7 +16,7 @@ public class Settings : BasePluginConfiguration
 }
 public class Plugin : BasePlugin<Settings>, IHasWebPages
 {
-    public Plugin(IApplicationPaths paths, IXmlSerializer serializer) : base(paths, serializer) { Instance = this; }
+    public Plugin(IApplicationPaths paths, IXmlSerializer serializer) : base(paths, serializer) { Instance = this; SyncTask.RestoreReport(Path.Combine(paths.DataPath, "criterion-report.json")); }
     public static Plugin? Instance { get; private set; }
     public override string Name => "Criterion Collection";
     public override Guid Id => Guid.Parse("9c3d8fa2-17e2-4c0b-82d7-76b9292a6381");

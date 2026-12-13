@@ -9,9 +9,9 @@ config=$(docker inspect "$container" --format '{{range .Mounts}}{{if eq .Destina
 [[ -n "$config" && -d "$config" ]] || { echo 'Cannot locate host /config mount'; exit 1; }
 root="$config/${plugin_dir#/config/}"
 [[ -d "$root" ]] || exit 1
-new="$root/Criterion Collection_1.2.0.0"
+new="$root/Criterion Collection_1.2.1.0"
 backup="$config/criterion-plugin-backup-$(date +%Y%m%d-%H%M%S)"
-[[ ! -e "$new" ]] || { echo 'Version 1.2.0.0 already exists; aborting'; exit 1; }
+[[ ! -e "$new" ]] || { echo 'Version 1.2.1.0 already exists; aborting'; exit 1; }
 [[ -f "$config/criterion.csv" || -f criterion.csv ]] || { echo "Supply criterion.csv before installing"; exit 1; }
 mkdir -p "$backup"
 docker stop "$container"

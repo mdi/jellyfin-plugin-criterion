@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Globalization;
 using System.Text;
 using Microsoft.VisualBasic.FileIO;
@@ -15,6 +16,26 @@ public sealed record SyncReport(DateTime CompletedUtc, int LibraryMovies, int Ma
 public class SyncTask(ILibraryManager library, ICollectionManager collections, ILogger<SyncTask> log) : IScheduledTask
 {
     public static SyncReport? LastReport { get; private set; }
+    private static string? reportPath;
+    internal static void RestoreReport(string path)
+    {
+        reportPath = path;
+        try { LastReport = File.Exists(path) ? JsonSerializer.Deserialize<SyncReport>(File.ReadAllText(path)) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { LastReport = null; }
+    }
+    private void SaveReport(SyncReport report)
+    {
+        LastReport = report;
+        if (reportPath is null) return;
+        var temp = reportPath + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(report));
+            File.Move(temp, reportPath, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { log.LogWarning(ex, "Criterion: unable to persist report"); }
+    }
     private const string CollectionName = "The Criterion Collection";
     public string Name => "Synchronize Criterion Collection";
     public string Key => "CriterionCollectionSync";
@@ -68,7 +89,7 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
         log.LogInformation("Criterion: {Catalog} catalog keys, {Movies} library movies, {Matched} matches, dry run={DryRun}", catalog.Count, movies.Length, matched.Count, settings.DryRun);
         if (settings.LogMatches) foreach (var movie in movies.Where(m => matched.Contains(m.Id))) log.LogInformation("Criterion matched: {Title} ({Year}) [{Id}]", movie.Name, movie.ProductionYear, movie.Id);
         if (settings.LogUnmatched) foreach (var key in catalog.Except(found)) log.LogInformation("Criterion unmatched: {Title} ({Year})", key.Item1, key.Item2);
-        void PublishReport() => LastReport = new SyncReport(DateTime.UtcNow, movies.Length, matched.Count, settings.DryRun, titles.Select(x => new ReportFilm(x.Value, x.Key.Item2, found.Contains(x.Key))).OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Year).ToArray());
+        void PublishReport() => SaveReport(new SyncReport(DateTime.UtcNow, movies.Length, matched.Count, settings.DryRun, titles.Select(x => new ReportFilm(x.Value, x.Key.Item2, found.Contains(x.Key))).OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Year).ToArray()));
         if (settings.DryRun || matched.Count == 0) { PublishReport(); progress.Report(100); return; }
         var boxes = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.BoxSet }, Recursive = true }).OfType<BoxSet>().Where(x => string.Equals(x.Name, CollectionName, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (boxes.Length > 1) throw new InvalidOperationException("Multiple Criterion collections exist; resolve duplicates first.");
