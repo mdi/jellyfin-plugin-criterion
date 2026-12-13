@@ -10,8 +10,11 @@ using MediaBrowser.Model.Tasks;
 using Jellyfin.Data.Enums;
 using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Criterion;
+public sealed record ReportFilm(string Title, int Year, bool Matched);
+public sealed record SyncReport(DateTime CompletedUtc, int LibraryMovies, int MatchedMovies, bool DryRun, ReportFilm[] Films);
 public class SyncTask(ILibraryManager library, ICollectionManager collections, ILogger<SyncTask> log) : IScheduledTask
 {
+    public static SyncReport? LastReport { get; private set; }
     private const string CollectionName = "The Criterion Collection";
     public string Name => "Synchronize Criterion Collection";
     public string Key => "CriterionCollectionSync";
@@ -29,12 +32,13 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
         int year = Array.FindIndex(headers, x => x.Trim().Equals("year", StringComparison.OrdinalIgnoreCase));
         if (title < 0 || year < 0) throw new InvalidDataException("CSV requires title and year columns");
         var catalog = new HashSet<(string, int)>();
+        var titles = new Dictionary<(string, int), string>();
         while (!parser.EndOfData)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = parser.ReadFields()!;
             if (row.Length != headers.Length) throw new InvalidDataException("Invalid CSV row length");
-            if (int.TryParse(row[year], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y > 0 && Normalize(row[title]).Length > 0) catalog.Add((Normalize(row[title]), y));
+            if (int.TryParse(row[year], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y > 0 && Normalize(row[title]).Length > 0) { var key = (Normalize(row[title]), y); catalog.Add(key); titles.TryAdd(key, row[title].Trim()); }
         }
         if (catalog.Count == 0) throw new InvalidDataException("No valid catalog entries");
         var movies = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Movie }, Recursive = true }).OfType<Movie>().ToArray();
@@ -64,7 +68,8 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
         log.LogInformation("Criterion: {Catalog} catalog keys, {Movies} library movies, {Matched} matches, dry run={DryRun}", catalog.Count, movies.Length, matched.Count, settings.DryRun);
         if (settings.LogMatches) foreach (var movie in movies.Where(m => matched.Contains(m.Id))) log.LogInformation("Criterion matched: {Title} ({Year}) [{Id}]", movie.Name, movie.ProductionYear, movie.Id);
         if (settings.LogUnmatched) foreach (var key in catalog.Except(found)) log.LogInformation("Criterion unmatched: {Title} ({Year})", key.Item1, key.Item2);
-        if (settings.DryRun || matched.Count == 0) { progress.Report(100); return; }
+        void PublishReport() => LastReport = new SyncReport(DateTime.UtcNow, movies.Length, matched.Count, settings.DryRun, titles.Select(x => new ReportFilm(x.Value, x.Key.Item2, found.Contains(x.Key))).OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Year).ToArray());
+        if (settings.DryRun || matched.Count == 0) { PublishReport(); progress.Report(100); return; }
         var boxes = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.BoxSet }, Recursive = true }).OfType<BoxSet>().Where(x => string.Equals(x.Name, CollectionName, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (boxes.Length > 1) throw new InvalidOperationException("Multiple Criterion collections exist; resolve duplicates first.");
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,6 +77,7 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
             await collections.CreateCollectionAsync(new CollectionCreationOptions { Name = CollectionName, IsLocked = true, ItemIdList = matched.Select(x => x.ToString("N")).ToArray() });
         else
             await collections.AddToCollectionAsync(boxes[0].Id, matched.ToArray());
+        PublishReport();
         progress.Report(100);
     }
 }

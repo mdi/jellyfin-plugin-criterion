@@ -5,6 +5,8 @@ using MediaBrowser.Model.Serialization;
 namespace Jellyfin.Plugin.Criterion;
 public class Settings : BasePluginConfiguration
 {
+    [System.Xml.Serialization.XmlIgnore]
+    public SyncReport? LastReport { get => SyncTask.LastReport; set { } }
     public string CsvPath { get; set; } = "/config/criterion.csv";
     public bool OriginalTitles { get; set; } = true;
     public bool DryRun { get; set; } = true;

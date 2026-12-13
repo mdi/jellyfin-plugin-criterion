@@ -27,7 +27,7 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             dotnet build Criterion.csproj -c Release -o build
             zip -j "$asset" build/Jellyfin.Plugin.Criterion.dll thumb.png
-            gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" --title "Criterion Collection $version" --notes 'Release workflow reliability and automatic update defaults.'
+            gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" --title "Criterion Collection $version" --notes 'Collection statistics, synchronization controls and film reports.'
           fi
           mkdir -p "$RUNNER_TEMP/criterion-release"
           gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/criterion-release" --clobber
