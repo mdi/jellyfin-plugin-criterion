@@ -5,9 +5,9 @@
   "overview": "Criterion catalog synchronization",
   "owner": "mdi",
   "category": "General",
-  "version": "1.1.0.0",
+  "version": "1.1.1.0",
   "targetAbi": "12.4.0.0",
   "status": "Active",
-  "autoUpdate": false,
+  "autoUpdate": true,
   "imagePath": "thumb.png"
 }

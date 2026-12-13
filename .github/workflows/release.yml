@@ -10,14 +10,13 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build Criterion.csproj -c Release -o build
-      - name: Package and publish
+      - name: Publish or recover release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -25,28 +24,29 @@ jobs:
           version=$(python -c 'import json; print(json.load(open("meta.json"))["version"])')
           tag="v$version"
           asset="criterion-$version.zip"
-          zip -j "$asset" build/Jellyfin.Plugin.Criterion.dll thumb.png
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo 'Release already exists; increment version before publishing again.'
-            exit 1
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            dotnet build Criterion.csproj -c Release -o build
+            zip -j "$asset" build/Jellyfin.Plugin.Criterion.dll thumb.png
+            gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" --title "Criterion Collection $version" --notes 'Release workflow reliability and automatic update defaults.'
           fi
-          gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" --title "Criterion Collection $version" --notes 'Criterion Collection plugin release.'
-          export ASSET="$asset" TAG="$tag"
-          python - <<'PY'
-          import json, hashlib, os, datetime
-          from pathlib import Path
-          meta=json.loads(Path('meta.json').read_text())
-          repo=os.environ['GITHUB_REPOSITORY']; asset=os.environ['ASSET']; tag=os.environ['TAG']
-          path=Path('manifest.json'); entries=json.loads(path.read_text())
-          entry=next((x for x in entries if x['guid']==meta['guid']),None)
-          if entry is None:
-              entry={k:meta[k] for k in ('guid','name','description','overview','owner','category')}; entry['versions']=[]; entries.append(entry)
-          entry['imageUrl']=f'https://raw.githubusercontent.com/{repo}/main/thumb.png'
-          entry['versions'].insert(0,dict(version=meta['version'],targetAbi=meta['targetAbi'],sourceUrl=f'https://github.com/{repo}/releases/download/{tag}/{asset}',checksum=hashlib.md5(Path(asset).read_bytes()).hexdigest(),timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),changelog='Criterion Collection plugin release.'))
-          path.write_text(json.dumps(entries,indent=2)+'\n')
-          PY
+          mkdir -p "$RUNNER_TEMP/criterion-release"
+          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/criterion-release" --clobber
+          timestamp=$(gh release view "$tag" --json publishedAt --jq .publishedAt)
+          test -n "$timestamp"
+          echo "RELEASE_ASSET=$RUNNER_TEMP/criterion-release/$asset" >> "$GITHUB_ENV"
+          echo "RELEASE_TIMESTAMP=$timestamp" >> "$GITHUB_ENV"
+      - name: Publish manifest to main
+        run: |
+          set -euo pipefail
           git config user.name github-actions[bot]
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git pull --ff-only origin main
+          python scripts/update_manifest.py --repo "$GITHUB_REPOSITORY" --asset "$RELEASE_ASSET" --timestamp "$RELEASE_TIMESTAMP"
           git add manifest.json
-          git commit -m "Publish manifest for $tag"
-          git push origin HEAD:main
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish manifest for $(basename "$RELEASE_ASSET" .zip)"
+            git push origin HEAD:main
+          fi
+          git fetch origin main
+          git show origin/main:manifest.json > "$RUNNER_TEMP/published-manifest.json"
+          cmp manifest.json "$RUNNER_TEMP/published-manifest.json"
