@@ -8,8 +8,7 @@ public class Settings : BasePluginConfiguration
     [System.Xml.Serialization.XmlIgnore]
     public SyncReport? LastReport { get => SyncTask.LastReport; set { } }
     [System.Xml.Serialization.XmlIgnore]
-    public CatalogResult? LastCatalogResult { get => CatalogTask.LastResult; set { } }
-    public string CatalogUrl { get; set; } = "https://www.criterion.com/shop/browse/list";
+    public CatalogResult? LastCatalogResult { get => CatalogController.LastResult; set { } }
     public bool SyncAfterCatalog { get; set; } = true;
     public string CsvPath { get; set; } = "/config/criterion.csv";
     public bool OriginalTitles { get; set; } = true;
@@ -20,7 +19,7 @@ public class Settings : BasePluginConfiguration
 }
 public class Plugin : BasePlugin<Settings>, IHasWebPages
 {
-    public Plugin(IApplicationPaths paths, IXmlSerializer serializer) : base(paths, serializer) { Instance = this; CatalogTask.Restore(Path.Combine(paths.DataPath, "criterion-catalog-result.json")); SyncTask.RestoreReport(Path.Combine(paths.DataPath, "criterion-report.json")); }
+    public Plugin(IApplicationPaths paths, IXmlSerializer serializer) : base(paths, serializer) { Instance = this; CatalogController.Restore(Path.Combine(paths.DataPath, "criterion-catalog-result.json")); SyncTask.RestoreReport(Path.Combine(paths.DataPath, "criterion-report.json")); }
     public static Plugin? Instance { get; private set; }
     public override string Name => "Criterion Collection";
     public override Guid Id => Guid.Parse("9c3d8fa2-17e2-4c0b-82d7-76b9292a6381");
