@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/mdi/jellyfin-plugin-criterion/main/thumb.png",
     "versions": [
       {
+        "version": "1.5.0.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/mdi/jellyfin-plugin-criterion/releases/download/v1.5.0.0/criterion-1.5.0.0.zip",
+        "checksum": "211bab83646a764b492e6ff16b86ccbd",
+        "timestamp": "2026-12-14T19:50:40Z",
+        "changelog": "Dashboard styling, pagination, sorting and persistent reports."
+      },
+      {
         "version": "1.4.0.0",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/mdi/jellyfin-plugin-criterion/releases/download/v1.4.0.0/criterion-1.4.0.0.zip",
