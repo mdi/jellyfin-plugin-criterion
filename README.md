@@ -10,5 +10,5 @@ Add https://raw.githubusercontent.com/mdi/jellyfin-plugin-criterion/main/manifes
 
 Manual build: ./build.sh. Manual Unraid install: ./install.sh jellyfin. Supply criterion.csv separately if needed. The repository workflow and Jellyfin installation have not been tested here. Review rights to publish artwork and source before making the repository public. No affiliation with Criterion or Jellyfin is implied.
 
-## Collection dashboard (1.2.1)
+## Collection dashboard (1.2.2)
 Run Synchronize Now using saved settings, or use the existing scheduled task. Refresh report displays the latest successful scan including after restart. Reports are stored as criterion-report.json in the Jellyfin data directory, separate from XML settings. Catalog counts are unique normalized title/year keys, not library copies. Unmatched means no match under the configured matching rules, not necessarily absent from disk. CSV export includes all current filter and search results, not just the visible page. The report table supports sorting and 25, 50 or 100 rows per page. Dry runs also produce reports without changing the collection. Existing synchronization remains additive. Automatic catalog retrieval is not included.
