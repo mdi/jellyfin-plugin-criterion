@@ -19,5 +19,9 @@ The remote downloader and its scheduled task are removed. Choose a local UTF-8 C
 ### v1.3.2
 Report refresh bypasses cached responses and displays loading, success, or error feedback without running synchronization.
 
-### v1.4.0
+### v1.5.0
 Optional strict synchronization removes unmatched movie memberships only. Enable dry run first, save settings, synchronize and review proposed removals. Disable dry run and save to apply. Non-movie members are preserved. Zero matches, incomplete enumeration and a catalog count drop exceeding 5% from the previous report block strict runs. Existing reports remain readable.
+
+## Matching overrides and provider IDs
+
+Add optional `imdb_id` and `tmdb_id` columns to the CSV (IMDb tt identifier, TMDB numeric identifier). Existing CSV files work unchanged. Matching prioritizes a valid manual override, then a unique provider ID match, then existing title/year matching. Conflicting provider matches stop synchronization. In Configuration, enter one override per line as `Jellyfin movie ID | catalog year | catalog title`. Obtain the movie ID from its Jellyfin details URL. An override whose catalog entry disappears no longer applies. Test strict synchronization in dry-run mode first.

@@ -11,6 +11,7 @@ public class Settings : BasePluginConfiguration
     public CatalogResult? LastCatalogResult { get => CatalogController.LastResult; set { } }
     public bool SyncAfterCatalog { get; set; } = true;
     public string CsvPath { get; set; } = "/config/criterion.csv";
+    public string MatchOverrides { get; set; } = "";
     public bool OriginalTitles { get; set; } = true;
     public bool StrictSync { get; set; } = false;
     public bool DryRun { get; set; } = true;

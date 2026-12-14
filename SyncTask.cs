@@ -55,6 +55,9 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
         if (title < 0 || year < 0) throw new InvalidDataException("CSV requires title and year columns");
         var catalog = new HashSet<(string, int)>();
         var titles = new Dictionary<(string, int), string>();
+        var providerKeys = new Dictionary<(string, string), HashSet<(string, int)>>();
+        int imdb = Array.FindIndex(headers, x => x.Trim().Equals("imdb_id", StringComparison.OrdinalIgnoreCase));
+        int tmdb = Array.FindIndex(headers, x => x.Trim().Equals("tmdb_id", StringComparison.OrdinalIgnoreCase));
         while (!parser.EndOfData)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -63,16 +66,39 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
             if (string.IsNullOrWhiteSpace(row[title])) throw new InvalidDataException("Missing title");
             if (string.IsNullOrWhiteSpace(row[year])) continue;
             if (!int.TryParse(row[year], out var validYear) || validYear < 1880 || validYear > DateTime.UtcNow.Year + 3 || Normalize(row[title]).Length == 0) throw new InvalidDataException("Invalid catalog film");
-            if (int.TryParse(row[year], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y > 0 && Normalize(row[title]).Length > 0) { var key = (Normalize(row[title]), y); catalog.Add(key); titles.TryAdd(key, row[title].Trim()); }
+            if (int.TryParse(row[year], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y > 0 && Normalize(row[title]).Length > 0) { var key = (Normalize(row[title]), y); catalog.Add(key); titles.TryAdd(key, row[title].Trim());
+                foreach (var (provider, index) in new[] { ("Imdb", imdb), ("Tmdb", tmdb) })
+                {
+                    if (index < 0 || string.IsNullOrWhiteSpace(row[index])) continue;
+                    var id = row[index].Trim().ToLowerInvariant();
+                    if (!providerKeys.TryGetValue((provider, id), out var keys)) providerKeys[(provider, id)] = keys = new();
+                    keys.Add(key);
+                } }
         }
         if (catalog.Count == 0) throw new InvalidDataException("No valid catalog entries");
         var movies = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Movie }, Recursive = true }).OfType<Movie>().ToArray();
+        var overrides = new Dictionary<Guid, (string, int)>();
+        foreach (var line in (settings.MatchOverrides ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split('|', 3, StringSplitOptions.TrimEntries);
+            if (parts.Length != 3 || !Guid.TryParse(parts[0], out var movieId) || !int.TryParse(parts[1], out var overrideYear) || Normalize(parts[2]).Length == 0 || !overrides.TryAdd(movieId, (Normalize(parts[2]), overrideYear)))
+                throw new InvalidDataException("Invalid or duplicate override. Use movie ID | year | catalog title.");
+        }
         var matched = new HashSet<Guid>(); var found = new HashSet<(string,int)>();
         for (int i = 0; i < movies.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var movie = movies[i];
-            if (movie.ProductionYear is int y)
+            var candidates = new HashSet<(string, int)>();
+            if (overrides.TryGetValue(movie.Id, out var manual) && catalog.Contains(manual)) candidates.Add(manual);
+            else
+            {
+                foreach (var provider in new[] { "Imdb", "Tmdb" })
+                    if (movie.ProviderIds.TryGetValue(provider, out var providerId) && !string.IsNullOrWhiteSpace(providerId) && providerKeys.TryGetValue((provider, providerId.Trim().ToLowerInvariant()), out var keys)) candidates.UnionWith(keys);
+            }
+            if (candidates.Count == 1) { matched.Add(movie.Id); found.UnionWith(candidates); }
+            else if (candidates.Count > 1) throw new InvalidDataException("Conflicting catalog provider IDs for " + movie.Name);
+            else if (movie.ProductionYear is int y)
             {
                 foreach (var name in new[] { movie.Name, settings.OriginalTitles ? movie.OriginalTitle : null })
                 {
