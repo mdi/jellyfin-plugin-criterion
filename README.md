@@ -15,3 +15,6 @@ Run Synchronize Now using saved settings, or use the existing scheduled task. Re
 
 ### Catalog uploads (1.3.1)
 The remote downloader and its scheduled task are removed. Choose a local UTF-8 CSV in plugin settings and click Upload CSV. Administrator authorization is required. The saved CSV path is used; blank years are allowed for box sets, and title/year columns are required. Uploads are limited to 5 MB and reject empty catalogs or removal of more than 5% of existing title/year keys. The old CSV is backed up as .bak before atomic replacement. Optional synchronization uses saved settings; dry run affects synchronization only. No catalog data is published to GitHub. The dashboard report reflects the last completed synchronization.
+
+### v1.3.2
+Report refresh bypasses cached responses and displays loading, success, or error feedback without running synchronization.
