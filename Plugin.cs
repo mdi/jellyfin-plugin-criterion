@@ -12,6 +12,7 @@ public class Settings : BasePluginConfiguration
     public bool SyncAfterCatalog { get; set; } = true;
     public string CsvPath { get; set; } = "/config/criterion.csv";
     public bool OriginalTitles { get; set; } = true;
+    public bool StrictSync { get; set; } = false;
     public bool DryRun { get; set; } = true;
     public bool YearTolerance { get; set; } = false;
     public bool LogMatches { get; set; } = true;

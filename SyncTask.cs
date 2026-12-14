@@ -12,7 +12,8 @@ using Jellyfin.Data.Enums;
 using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Criterion;
 public sealed record ReportFilm(string Title, int Year, bool Matched);
-public sealed record SyncReport(DateTime CompletedUtc, int LibraryMovies, int MatchedMovies, bool DryRun, ReportFilm[] Films);
+public sealed record CollectionChange(string Title, int? Year, Guid Id);
+public sealed record SyncReport(DateTime CompletedUtc, int LibraryMovies, int MatchedMovies, bool DryRun, ReportFilm[] Films, bool StrictSync = false, int? Added = null, int? Removed = null, int? Retained = null, CollectionChange[]? RemovedMovies = null);
 public class SyncTask(ILibraryManager library, ICollectionManager collections, ILogger<SyncTask> log) : IScheduledTask
 {
     public static SyncReport? LastReport { get; private set; }
@@ -59,6 +60,9 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
             cancellationToken.ThrowIfCancellationRequested();
             var row = parser.ReadFields()!;
             if (row.Length != headers.Length) throw new InvalidDataException("Invalid CSV row length");
+            if (string.IsNullOrWhiteSpace(row[title])) throw new InvalidDataException("Missing title");
+            if (string.IsNullOrWhiteSpace(row[year])) continue;
+            if (!int.TryParse(row[year], out var validYear) || validYear < 1880 || validYear > DateTime.UtcNow.Year + 3 || Normalize(row[title]).Length == 0) throw new InvalidDataException("Invalid catalog film");
             if (int.TryParse(row[year], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y) && y > 0 && Normalize(row[title]).Length > 0) { var key = (Normalize(row[title]), y); catalog.Add(key); titles.TryAdd(key, row[title].Trim()); }
         }
         if (catalog.Count == 0) throw new InvalidDataException("No valid catalog entries");
@@ -89,16 +93,31 @@ public class SyncTask(ILibraryManager library, ICollectionManager collections, I
         log.LogInformation("Criterion: {Catalog} catalog keys, {Movies} library movies, {Matched} matches, dry run={DryRun}", catalog.Count, movies.Length, matched.Count, settings.DryRun);
         if (settings.LogMatches) foreach (var movie in movies.Where(m => matched.Contains(m.Id))) log.LogInformation("Criterion matched: {Title} ({Year}) [{Id}]", movie.Name, movie.ProductionYear, movie.Id);
         if (settings.LogUnmatched) foreach (var key in catalog.Except(found)) log.LogInformation("Criterion unmatched: {Title} ({Year})", key.Item1, key.Item2);
-        void PublishReport() => SaveReport(new SyncReport(DateTime.UtcNow, movies.Length, matched.Count, settings.DryRun, titles.Select(x => new ReportFilm(x.Value, x.Key.Item2, found.Contains(x.Key))).OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Year).ToArray()));
-        if (settings.DryRun || matched.Count == 0) { PublishReport(); progress.Report(100); return; }
         var boxes = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.BoxSet }, Recursive = true }).OfType<BoxSet>().Where(x => string.Equals(x.Name, CollectionName, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (boxes.Length > 1) throw new InvalidOperationException("Multiple Criterion collections exist; resolve duplicates first.");
+        var box = boxes.SingleOrDefault();
+        var members = box?.GetLinkedChildren().OfType<Movie>().ToArray() ?? Array.Empty<Movie>();
+        var existing = members.Select(m => m.Id).ToHashSet();
+        var additions = matched.Except(existing).ToArray();
+        var removals = settings.StrictSync ? members.Where(m => !matched.Contains(m.Id)).DistinctBy(m => m.Id).ToArray() : Array.Empty<Movie>();
+        if (settings.StrictSync && (movies.Length == 0 || matched.Count == 0 || members.Any(m => !movies.Any(x => x.Id == m.Id))))
+            throw new InvalidOperationException("Strict synchronization blocked: empty matches or incomplete library enumeration.");
+        if (settings.StrictSync && LastReport is { } previous && catalog.Count < previous.Films.Length * .95)
+            throw new InvalidOperationException("Strict synchronization blocked: catalog shrank by more than 5% since last report.");
         cancellationToken.ThrowIfCancellationRequested();
-        if (boxes.Length == 0)
-            await collections.CreateCollectionAsync(new CollectionCreationOptions { Name = CollectionName, IsLocked = true, ItemIdList = matched.Select(x => x.ToString("N")).ToArray() });
-        else
-            await collections.AddToCollectionAsync(boxes[0].Id, matched.ToArray());
-        PublishReport();
+        if (!settings.DryRun)
+        {
+            if (box is null && additions.Length > 0)
+                await collections.CreateCollectionAsync(new CollectionCreationOptions { Name = CollectionName, IsLocked = true, ItemIdList = additions.Select(x => x.ToString("N")).ToArray() });
+            else if (box is not null)
+            {
+                if (additions.Length > 0) await collections.AddToCollectionAsync(box.Id, additions);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (removals.Length > 0) await collections.RemoveFromCollectionAsync(box.Id, removals.Select(m => m.Id).ToArray());
+            }
+        }
+        log.LogInformation("Criterion: {Added} additions, {Removed} removals, strict={Strict}, dry run={DryRun}", additions.Length, removals.Length, settings.StrictSync, settings.DryRun);
+        SaveReport(new SyncReport(DateTime.UtcNow, movies.Length, matched.Count, settings.DryRun, titles.Select(x => new ReportFilm(x.Value, x.Key.Item2, found.Contains(x.Key))).OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Year).ToArray(), settings.StrictSync, additions.Length, removals.Length, existing.Count - removals.Length, removals.Select(m => new CollectionChange(m.Name, m.ProductionYear, m.Id)).OrderBy(m => m.Title).ToArray()));
         progress.Report(100);
     }
 }
